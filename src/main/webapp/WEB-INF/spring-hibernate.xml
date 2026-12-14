@@ -1,0 +1,89 @@
+<beans xmlns="http://www.springframework.org/schema/beans"
+	xmlns:context="http://www.springframework.org/schema/context"
+	xmlns:tx="http://www.springframework.org/schema/tx"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+       http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+       http://www.springframework.org/schema/context http://www.springframework.org/schema/context/spring-context.xsd
+       http://www.springframework.org/schema/tx http://www.springframework.org/schema/tx/spring-tx.xsd">
+
+
+	<!-- 1. High-Performance HikariCP Connection Pool DataSource -->
+	<bean id="actualDataSource"
+		class="com.zaxxer.hikari.HikariDataSource"
+		destroy-method="close">
+		<property name="poolName" value="ClassroomHikariPool" />
+		<property name="driverClassName" value="com.mysql.cj.jdbc.Driver" />
+		<property name="jdbcUrl"
+			value="jdbc:mysql://localhost:3306/global_classroom_db?useUnicode=true&amp;characterEncoding=UTF-8&amp;useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=UTC&amp;cachePrepStmts=true&amp;prepStmtCacheSize=250&amp;prepStmtCacheSqlLimit=2048&amp;useServerPrepStmts=true&amp;useLocalSessionState=true&amp;rewriteBatchedStatements=true&amp;cacheResultSetMetadata=true&amp;cacheServerConfiguration=true&amp;elideSetAutoCommits=true&amp;maintainTimeStats=false" />
+		<property name="username" value="root" />
+		<property name="password" value="12345" />
+		<property name="maximumPoolSize" value="20" />
+		<property name="minimumIdle" value="5" />
+		<property name="connectionTimeout" value="20000" />
+		<property name="idleTimeout" value="300000" />
+		<property name="maxLifetime" value="1800000" />
+		<property name="autoCommit" value="false" />
+	</bean>
+
+	<!-- 2. Wrap your logger inside ChainListener -->
+	<bean id="queryLogger"
+		class="net.ttddyy.dsproxy.listener.logging.SystemOutQueryLoggingListener" />
+
+	<bean id="chainListener"
+		class="net.ttddyy.dsproxy.listener.ChainListener">
+		<property name="listeners">
+			<list>
+				<ref bean="queryLogger" />
+			</list>
+		</property>
+	</bean>
+
+	<!-- 3. Build ProxyConfig -->
+	<bean id="proxyConfigSupport"
+		class="net.ttddyy.dsproxy.support.ProxyConfigSpringXmlSupport">
+		<property name="dataSourceName" value="ClassroomDB" />
+		<property name="queryListener" ref="chainListener" />
+	</bean>
+
+	<bean id="proxyConfig" factory-bean="proxyConfigSupport"
+		factory-method="create" />
+
+	<!-- 4. Primary proxied DataSource injected into sessionFactory -->
+	<bean id="dataSource" primary="true"
+		class="net.ttddyy.dsproxy.support.ProxyDataSource">
+		<property name="dataSource" ref="actualDataSource" />
+		<property name="proxyConfig" ref="proxyConfig" />
+	</bean>
+
+	<!-- Hibernate SessionFactory -->
+	<bean id="sessionFactory"
+		class="org.springframework.orm.hibernate5.LocalSessionFactoryBean">
+		<property name="dataSource" ref="dataSource" />
+		<property name="packagesToScan" value="com.classroom.entity" />
+		<property name="hibernateProperties">
+			<props>
+				<prop key="hibernate.hbm2ddl.auto">update</prop>
+				<prop key="hibernate.show_sql">false</prop>
+				<prop key="hibernate.format_sql">false</prop>
+				<prop key="hibernate.dialect">org.hibernate.dialect.MySQL8Dialect</prop>
+				<prop key="hibernate.connection.provider_disables_autocommit">true</prop>
+				<prop key="hibernate.default_batch_fetch_size">32</prop>
+				<prop key="hibernate.query.in_clause_parameter_padding">true</prop>
+				<prop key="hibernate.jdbc.batch_size">25</prop>
+				<prop key="hibernate.order_inserts">true</prop>
+				<prop key="hibernate.order_updates">true</prop>
+			</props>
+		</property>
+	</bean>
+
+	<!-- Hibernate Transaction Manager -->
+	<bean id="transactionManager"
+		class="org.springframework.orm.hibernate5.HibernateTransactionManager">
+		<property name="sessionFactory" ref="sessionFactory" />
+	</bean>
+
+	<tx:annotation-driven
+		transaction-manager="transactionManager" />
+
+</beans>

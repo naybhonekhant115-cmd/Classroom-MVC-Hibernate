@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<beans xmlns="http://www.springframework.org/schema/beans"
+	xmlns:context="http://www.springframework.org/schema/context"
+	xmlns:mvc="http://www.springframework.org/schema/mvc"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="
+http://www.springframework.org/schema/beans
+http://www.springframework.org/schema/beans/spring-beans.xsd
+http://www.springframework.org/schema/mvc
+http://www.springframework.org/schema/mvc/spring-mvc.xsd
+http://www.springframework.org/schema/context
+http://www.springframework.org/schema/context/spring-context.xsd">
+
+	<import resource="spring-hibernate.xml" />
+
+	<context:component-scan
+		base-package="com.classroom" />
+
+	<bean
+		class="org.springframework.web.servlet.view.InternalResourceViewResolver">
+		<property name="prefix" value="/WEB-INF/views/" />
+		<property name="suffix" value=".jsp" />
+	</bean>
+
+	<mvc:annotation-driven />
+	<bean
+		class="org.springframework.context.support.ResourceBundleMessageSource"
+		id="messageSource">
+		<property name="basename" value="messages" />
+	</bean>
+	<bean id="multipartResolver"
+		class="org.springframework.web.multipart.support.StandardServletMultipartResolver" />
+
+	<mvc:resources location="/css/" mapping="/css/**" />
+	<mvc:resources location="/js/" mapping="/js/**" />
+	<mvc:resources location="/uploads/" mapping="/uploads/**" />
+
+	<mvc:interceptors>
+		<!-- 1. Login Interceptor - protects private user areas -->
+		<mvc:interceptor>
+			<mvc:mapping path="/**" />
+			<mvc:exclude-mapping path="/css/**" />
+			<mvc:exclude-mapping path="/js/**" />
+			<mvc:exclude-mapping path="/images/**" />
+			<mvc:exclude-mapping path="/uploads/**" />
+			<mvc:exclude-mapping path="/error" />
+			<mvc:exclude-mapping path="/error/**" />
+			<mvc:exclude-mapping path="/auth/**" />
+			<mvc:exclude-mapping path="/certificates/**" />
+			<mvc:exclude-mapping path="/classrooms/invite/**" />
+			<ref bean="loginInterceptor" />
+		</mvc:interceptor>
+
+		<!-- 2. Classroom Interceptor - blocks logged-out users & non-members from 
+			/classrooms/{id}/** -->
+		<mvc:interceptor>
+			<mvc:mapping path="/classrooms/**" />
+			<mvc:exclude-mapping path="/classrooms/my" />
+			<mvc:exclude-mapping path="/classrooms/create" />
+			<mvc:exclude-mapping path="/classrooms/join" />
+			<mvc:exclude-mapping path="/classrooms/invite/**" />
+			<mvc:exclude-mapping path="/classrooms/archive" />
+			<mvc:exclude-mapping path="/classrooms/drafts" />
+			<mvc:exclude-mapping path="/classrooms/drafts/**" />
+			<mvc:exclude-mapping
+				path="/classrooms/community/**" />
+			<mvc:exclude-mapping path="/classrooms/enroll" />
+			<mvc:exclude-mapping
+				path="/classrooms/requests/**" />
+			<ref bean="classroomInterceptor" />
+		</mvc:interceptor>
+
+		<!-- 3. Admin Interceptor - protects control hub routes (no /admin/ in 
+			URL for security) -->
+		<mvc:interceptor>
+			<mvc:mapping path="/control-hub" />
+			<mvc:mapping path="/control-hub/**" />
+			<ref bean="adminInterceptor" />
+		</mvc:interceptor>
+	</mvc:interceptors>
+</beans>
